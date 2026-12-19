@@ -89,6 +89,7 @@ object BackupCodec {
         ReminderSettingsRepository.MAX_REPEATS to intIn(0..10),
         ReminderSettingsRepository.EYE_GAP to intIn(1..30),
         ReminderSettingsRepository.FULL_SCREEN to { v -> v == "true" || v == "false" },
+        ReminderSettingsRepository.ALARM_SCREEN to { v -> v.toIntOrNull() in ReminderSettingsRepository.ALARM_SCREEN_CHOICES },
         BackupService.SOUND_KEY to { v -> Notifications.ReminderSound.entries.any { it.name == v } },
         AppLockManager.SETTING_TIMEOUT_MIN to { v -> v.toIntOrNull() in AppLockManager.TIMEOUT_CHOICES_MIN },
         BackupService.REMINDER_DAYS to { v -> v.toIntOrNull() in BackupService.REMINDER_CHOICES },

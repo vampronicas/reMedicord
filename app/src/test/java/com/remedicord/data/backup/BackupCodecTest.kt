@@ -142,6 +142,8 @@ class BackupCodecTest {
         listOf(5, 10, 15).forEach { assertTrue(BackupCodec.isValidSetting("reminder.repeatMinutes", "$it")) }
         listOf(3, 5, 10).forEach { assertTrue(BackupCodec.isValidSetting("reminder.eyeDropGapMinutes", "$it")) }
         listOf("true", "false").forEach { assertTrue(BackupCodec.isValidSetting("reminder.fullScreen", it)) }
+        listOf(30, 60, 120).forEach { assertTrue(BackupCodec.isValidSetting("reminder.alarmScreenSeconds", "$it")) }
+        assertFalse(BackupCodec.isValidSetting("reminder.alarmScreenSeconds", "86400")) // can't keep the screen on for a day
         listOf("CHIME", "BEEP", "BELL", "DEFAULT", "SILENT").forEach { assertTrue(BackupCodec.isValidSetting("reminder.sound", it)) }
         assertFalse(BackupCodec.isValidSetting("reminder.fullScreen", "yes"))
         assertFalse(BackupCodec.isValidSetting("lock.timeoutMinutes", "2"))

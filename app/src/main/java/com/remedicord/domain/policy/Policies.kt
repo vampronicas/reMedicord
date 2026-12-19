@@ -108,6 +108,9 @@ object StopPolicy {
 object SkipPolicy {
     val PRESET_REASONS = listOf("Doctor advised", "Felt unwell", "Not available", "Procedure / fasting", "Other")
 
+    /** Reason recorded by the notification's Skip button (changeable in the record panel for 5 days). */
+    const val NOTIFICATION_REASON = "Skipped from notification"
+
     /** null mode = "this dose only". */
     fun canSkip(course: CourseInfo, mode: SkipMode?): PolicyResult = when {
         mode == null && course.mustComplete ->

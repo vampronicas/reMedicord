@@ -3,6 +3,7 @@ package com.remedicord.reminders
 import android.app.KeyguardManager
 import android.os.Bundle
 import android.os.UserManager
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import com.remedicord.core.time.TimeProvider
 import com.remedicord.data.db.AppDatabase
@@ -46,6 +48,8 @@ import com.remedicord.ui.theme.ReMedicordTheme
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -82,6 +86,10 @@ class AlarmViewModel @Inject constructor(
     /** Forgets the loaded medicine details (the phone was locked again). */
     fun hideDetails() { _items.value = null }
 
+    /** How long the screen stays lit without an answer. Before the first unlock after a restart the DB is closed: default. */
+    suspend fun screenSeconds(userUnlocked: Boolean): Int =
+        if (userUnlocked) settings.get().load().alarmScreenSeconds else ReminderSettingsRepository.DEFAULT_ALARM_SCREEN_SECONDS
+
     private fun act(block: suspend () -> Unit) = viewModelScope.launch { block(); engine.get().refreshNotification(slotId); load() }
 
     fun take(id: Long) = act { actions.get().take(id, time.now(), eyeDropGapMinutes = settings.get().load().eyeDropGapMinutes) }
@@ -106,6 +114,7 @@ class AlarmViewModel @Inject constructor(
 class AlarmActivity : ComponentActivity() {
     private val vm: AlarmViewModel by viewModels()
     private var locked by mutableStateOf(true)
+    private var fadeJob: Job? = null
     private val km by lazy { getSystemService(KeyguardManager::class.java) }
     private fun userUnlocked() = getSystemService(UserManager::class.java).isUserUnlocked
     private fun phoneLocked() = km.isKeyguardLocked || !userUnlocked()
@@ -144,15 +153,68 @@ class AlarmActivity : ComponentActivity() {
         if (!locked && phoneLocked()) { locked = true; vm.hideDetails() }
     }
 
-    /** A newer reminder arrived while this screen was open (single instance): show that one. */
+    override fun onResume() {
+        super.onResume()
+        scheduleFade()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        fadeJob?.cancel()
+        undim()
+    }
+
+    /**
+     * Wake the screen only when the reminder rings (and at each retry, see [onNewIntent]), never on its own again.
+     * Otherwise Android re-lights the screen whenever it times out, because this screen shows over the lock screen.
+     */
+    override fun onStop() {
+        super.onStop()
+        setTurnScreenOn(false)
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        undim()
+        scheduleFade()
+    }
+
+    /**
+     * Battery: on a locked phone with no answer, dim for the last few seconds of the chosen time, then close. The
+     * phone goes back to its lock screen and the screen turns off; the notification (with its buttons) stays, and the
+     * reminder rings again at the repeat time. While the phone is unlocked and in use, its own screen timeout applies.
+     */
+    private fun scheduleFade() {
+        fadeJob?.cancel()
+        if (!phoneLocked()) return
+        fadeJob = lifecycleScope.launch {
+            delay(vm.screenSeconds(userUnlocked()) * 1000L - DIM_MS)
+            window.attributes = window.attributes.apply { screenBrightness = DIM_BRIGHTNESS }
+            delay(DIM_MS)
+            finish()
+        }
+    }
+
+    private fun undim() {
+        window.attributes = window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+    }
+
+    /** A newer reminder, or a retry of this one, arrived while this screen was open (single instance): show it. */
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         val slot = intent.getLongExtra(AlarmScheduler.EXTRA_SLOT, -1)
         if (!validSlot(slot)) return
+        setTurnScreenOn(true) // it rings again: wake the screen once more
         setIntent(intent)
         vm.slotId = slot
         locked = phoneLocked()
         if (locked) vm.hideDetails() else vm.load()
+    }
+
+    private companion object {
+        /** The screen dims this long before the reminder screen closes. */
+        const val DIM_MS = 5_000L
+        const val DIM_BRIGHTNESS = 0.02f
     }
 }
 

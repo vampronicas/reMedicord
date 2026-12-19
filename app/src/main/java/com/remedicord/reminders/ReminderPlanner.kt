@@ -264,7 +264,8 @@ class ReminderEngine(
             ReminderText.Line(m.type, m.name, reg?.doseAmount, reg?.doseUnit, m.side,
                 if (m.type == MedicationType.INJECTION || m.type == MedicationType.PATCH) actions.suggestSite(m.id) else m.bodyLocation)
         }
-        Notifications.postSlot(context, slotId, lines, s.snoozeMinutes, canSnooze = open.all { it.snoozeCount < s.maxSnoozes }, fullScreen = s.fullScreen)
+        Notifications.postSlot(context, slotId, lines, s.snoozeMinutes, canSnooze = open.all { it.snoozeCount < s.maxSnoozes },
+            anyMustComplete = open.any { db.medicationDao().get(it.medicationId)?.mustComplete == true }, fullScreen = s.fullScreen)
     }
 
     /** Notification button pressed for an original slot. */
@@ -274,6 +275,12 @@ class ReminderEngine(
             when (action) {
                 DoseActionReceiver.ACTION_TAKEN -> actions.take(d.id, eyeDropGapMinutes = s.eyeDropGapMinutes)
                 DoseActionReceiver.ACTION_LATER -> actions.later(d.id)
+                DoseActionReceiver.ACTION_POSTPONE -> actions.snooze(d.id, s.snoozeMinutes, s.maxSnoozes)
+                // A must-complete course is never skipped from the notification: its Skip opens the reminder screen,
+                // which warns that the end date moves. This also guards against the button being stale.
+                DoseActionReceiver.ACTION_SKIP -> if (db.medicationDao().get(d.medicationId)?.mustComplete != true) {
+                    actions.skip(d.id, SkipPolicy.NOTIFICATION_REASON)
+                }
             }
         }
         refreshNotification(slotId)

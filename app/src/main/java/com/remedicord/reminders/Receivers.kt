@@ -65,7 +65,7 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 }
 
-/** Taken / Snooze / Skip pressed on a notification. */
+/** Taken / Postpone / Later / Skip pressed on a notification. */
 class DoseActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
@@ -78,7 +78,9 @@ class DoseActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_TAKEN = "com.remedicord.action.TAKEN"
         const val ACTION_LATER = "com.remedicord.action.LATER"
-        val ACTIONS = setOf(ACTION_TAKEN, ACTION_LATER)
+        const val ACTION_POSTPONE = "com.remedicord.action.POSTPONE"
+        const val ACTION_SKIP = "com.remedicord.action.SKIP"
+        val ACTIONS = setOf(ACTION_TAKEN, ACTION_LATER, ACTION_POSTPONE, ACTION_SKIP)
     }
 }
 

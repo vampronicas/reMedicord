@@ -107,6 +107,40 @@ class ReminderEngineTest {
         assertTrue(db.auditLogDao().forEntity(AuditLogger.DOSE, a.id).size >= 2)
     }
 
+    /** Notification buttons: Postpone snoozes by the default time; Skip records the notification reason; never for must-complete. */
+    @Test fun notificationPostponeAndSkip() = runTest {
+        val form = MedicationForm(purpose = com.remedicord.domain.model.MedicationPurpose.OTHER, purposeNote = "test", type = MedicationType.PILL,
+            rule = ScheduleRule.FixedTimes(listOf(soon(60))))
+        service.create(form.copy(name = "Normal"))
+        service.create(form.copy(name = "Course", mustComplete = true, courseMode = com.remedicord.domain.model.CourseMode.DOSES, courseLength = 5))
+        val meds = db.medicationDao().getAll().associateBy { it.name }
+        val slot = com.remedicord.domain.schedule.SlotGrouper.slotId(Instant.now())
+        // Put the next dose of each medicine "on the notification" (DUE in the same reminder slot).
+        val due = meds.values.associate { m ->
+            val d = db.doseEventDao().forMedication(m.id).first { it.status == DoseStatus.PLANNED }
+            db.doseEventDao().update(d.copy(status = DoseStatus.DUE, slotId = slot))
+            m.name to d.id
+        }
+        val engine = ReminderEngine(context, db, planner, actions, ReminderSettingsRepository(settings), TimeProvider())
+
+        engine.onAction(slot, DoseActionReceiver.ACTION_POSTPONE)
+        val snoozeMs = ReminderSettings().snoozeMinutes * 60_000L
+        due.values.forEach { id ->
+            val d = db.doseEventDao().get(id)!!
+            assertEquals(DoseStatus.SNOOZED, d.status)
+            assertTrue(d.remindAt!! - System.currentTimeMillis() in (snoozeMs - 60_000)..(snoozeMs + 60_000))
+        }
+
+        due.values.forEach { id -> db.doseEventDao().get(id)!!.let { db.doseEventDao().update(it.copy(status = DoseStatus.DUE)) } }
+        engine.onAction(slot, DoseActionReceiver.ACTION_SKIP)
+        db.doseEventDao().get(due.getValue("Normal"))!!.let {
+            assertEquals(DoseStatus.SKIPPED, it.status)
+            assertEquals(com.remedicord.domain.policy.SkipPolicy.NOTIFICATION_REASON, it.skipReason)
+        }
+        // A must-complete course is never skipped from the notification (its Skip opens the reminder screen).
+        assertEquals(DoseStatus.DUE, db.doseEventDao().get(due.getValue("Course"))!!.status)
+    }
+
     @Test fun pendingIntentsAreImmutable() {
         val pi = AlarmScheduler.slotIntent(context, 29_000_000L, PendingIntent.FLAG_UPDATE_CURRENT)!!
         assertTrue(pi.isImmutable)

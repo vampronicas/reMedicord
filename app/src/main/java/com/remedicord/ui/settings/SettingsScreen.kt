@@ -121,6 +121,11 @@ fun SettingsScreen(vm: SettingsViewModel, onHealth: () -> Unit, onBackup: () -> 
         Text("Gap between different eye drops")
         ChoiceChips(listOf(3, 5, 10), r.eyeDropGapMinutes, { "$it min" }) { m -> vm.updateReminders { it.copy(eyeDropGapMinutes = m) } }
         LabeledSwitch("Full-screen alarm (generic on the lock screen)", r.fullScreen) { b -> vm.updateReminders { it.copy(fullScreen = b) } }
+        Text("If you don't answer, the reminder screen stays lit for")
+        ChoiceChips(ReminderSettingsRepository.ALARM_SCREEN_CHOICES, r.alarmScreenSeconds, { if (it < 60) "$it s" else "${it / 60} min" }) { sec ->
+            vm.updateReminders { it.copy(alarmScreenSeconds = sec) }
+        }
+        Text("…then it dims and the phone's screen turns off. It rings again at the repeat time above.", style = MaterialTheme.typography.bodySmall)
 
         SectionTitle("Backup")
         Button(onClick = onBackup) { Text("Backup & restore") }

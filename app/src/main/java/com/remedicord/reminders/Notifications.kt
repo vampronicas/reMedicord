@@ -119,10 +119,15 @@ object Notifications {
     )
 
     /**
-     * One grouped notification per slot. Taken / Skip require the phone to be unlocked
-     * (setAuthenticationRequired, PLAN.md A2); Snooze works while locked.
+     * One grouped notification per slot with three buttons (Android's maximum): Taken · Postpone · Skip.
+     * Taken and Skip require the phone to be unlocked (setAuthenticationRequired, PLAN.md A2); Postpone works while
+     * locked because it reveals nothing. When the snooze limit is reached, "Later" replaces Postpone. A slot with a
+     * must-complete course opens the reminder screen for Skip, which warns that the course end date moves.
      */
-    fun postSlot(context: Context, slotId: Long, lines: List<ReminderText.Line>, snoozeMinutes: Int, canSnooze: Boolean, fullScreen: Boolean) {
+    fun postSlot(
+        context: Context, slotId: Long, lines: List<ReminderText.Line>, snoozeMinutes: Int, canSnooze: Boolean,
+        anyMustComplete: Boolean, fullScreen: Boolean,
+    ) {
         if (!canPost(context) || lines.isEmpty()) return
         val style = NotificationCompat.InboxStyle().also { s -> lines.forEach { s.addLine(ReminderText.line(it)) } }
         val b = NotificationCompat.Builder(context, reminderChannelId(context))
@@ -136,14 +141,21 @@ object Notifications {
             .setPublicVersion(publicVersion(context))
             .setAutoCancel(false)
             .setContentIntent(alarmActivityIntent(context, slotId, 0))
-            .addAction(
-                NotificationCompat.Action.Builder(0, if (lines.size == 1) "Taken" else "Taken (all)", actionIntent(context, slotId, DoseActionReceiver.ACTION_TAKEN, 1))
-                    .setAuthenticationRequired(true).build(),
-            )
-        // "Later": stop reminding, ask on the next app open. "Skip…" opens the reminder screen with all choices
-        // (skip this dose, don't remind me again today, snooze 5/10/15) — details only after unlock.
-        b.addAction(NotificationCompat.Action.Builder(0, "Later", actionIntent(context, slotId, DoseActionReceiver.ACTION_LATER, 2)).build())
-        b.addAction(NotificationCompat.Action.Builder(0, "Skip…", alarmActivityIntent(context, slotId, 3)).build())
+        val all = if (lines.size == 1) "" else " (all)"
+        b.addAction(
+            NotificationCompat.Action.Builder(0, "Taken$all", actionIntent(context, slotId, DoseActionReceiver.ACTION_TAKEN, 1))
+                .setAuthenticationRequired(true).build(),
+        )
+        b.addAction(
+            if (canSnooze) NotificationCompat.Action.Builder(0, "Postpone $snoozeMinutes min", actionIntent(context, slotId, DoseActionReceiver.ACTION_POSTPONE, 2)).build()
+            // Snooze limit reached: stop reminding, ask on the next app open.
+            else NotificationCompat.Action.Builder(0, "Later", actionIntent(context, slotId, DoseActionReceiver.ACTION_LATER, 2)).build(),
+        )
+        b.addAction(
+            NotificationCompat.Action.Builder(0, "Skip$all",
+                if (anyMustComplete) alarmActivityIntent(context, slotId, 3) else actionIntent(context, slotId, DoseActionReceiver.ACTION_SKIP, 3))
+                .setAuthenticationRequired(true).build(),
+        )
         if (fullScreen && canUseFullScreen(context)) b.setFullScreenIntent(alarmActivityIntent(context, slotId, 0), true)
         notifySafely(context, slotId.toInt(), b.build())
     }

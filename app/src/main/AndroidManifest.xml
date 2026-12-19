@@ -50,8 +50,7 @@
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
             android:taskAffinity=""
-            android:showWhenLocked="true"
-            android:turnScreenOn="true" />
+            android:showWhenLocked="true" />
 
         <!-- Reminder alarms: not exported; direct-boot aware so reminders ring before the first unlock. -->
         <receiver

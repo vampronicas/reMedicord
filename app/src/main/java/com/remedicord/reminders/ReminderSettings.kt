@@ -11,6 +11,8 @@ data class ReminderSettings(
     val maxRepeats: Int = 3,
     val eyeDropGapMinutes: Int = 5,
     val fullScreen: Boolean = true,
+    /** How long the reminder screen stays lit on a locked phone without an answer, then it dims and closes. */
+    val alarmScreenSeconds: Int = ReminderSettingsRepository.DEFAULT_ALARM_SCREEN_SECONDS,
 )
 
 class ReminderSettingsRepository(private val settings: SettingsRepository) {
@@ -21,6 +23,7 @@ class ReminderSettingsRepository(private val settings: SettingsRepository) {
         maxRepeats = int(MAX_REPEATS, 3, 0..10),
         eyeDropGapMinutes = int(EYE_GAP, 5, 1..30),
         fullScreen = settings.get(FULL_SCREEN)?.toBooleanStrictOrNull() ?: true,
+        alarmScreenSeconds = settings.get(ALARM_SCREEN)?.toIntOrNull()?.takeIf { it in ALARM_SCREEN_CHOICES } ?: DEFAULT_ALARM_SCREEN_SECONDS,
     )
 
     suspend fun save(s: ReminderSettings) {
@@ -30,6 +33,7 @@ class ReminderSettingsRepository(private val settings: SettingsRepository) {
         settings.put(MAX_REPEATS, s.maxRepeats.toString())
         settings.put(EYE_GAP, s.eyeDropGapMinutes.toString())
         settings.put(FULL_SCREEN, s.fullScreen.toString())
+        settings.put(ALARM_SCREEN, s.alarmScreenSeconds.toString())
     }
 
     private suspend fun int(key: String, default: Int, range: IntRange) =
@@ -42,6 +46,9 @@ class ReminderSettingsRepository(private val settings: SettingsRepository) {
         const val MAX_REPEATS = "reminder.maxRepeats"
         const val EYE_GAP = "reminder.eyeDropGapMinutes"
         const val FULL_SCREEN = "reminder.fullScreen"
+        const val ALARM_SCREEN = "reminder.alarmScreenSeconds"
+        const val DEFAULT_ALARM_SCREEN_SECONDS = 60
+        val ALARM_SCREEN_CHOICES = listOf(30, 60, 120)
         const val PLANNED_UNTIL = "planner.plannedUntil"
         const val SCHEDULED_SLOTS = "planner.scheduledSlots"
         const val ONBOARDING_DONE = "onboarding.done"
