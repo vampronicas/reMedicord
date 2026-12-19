@@ -149,15 +149,18 @@ class ReminderEngineTest {
     }
 
     @Test fun receiversIgnoreForgedIntents() = runTest {
-        val before = db.doseEventDao().getAll().size
-        listOf(Intent("evil.ACTION"), Intent(DoseActionReceiver.ACTION_TAKEN).putExtra(AlarmScheduler.EXTRA_SLOT, -5L),
-            Intent(DoseActionReceiver.ACTION_TAKEN).putExtra(AlarmScheduler.EXTRA_SLOT, Long.MAX_VALUE), Intent(AlarmScheduler.ACTION_SLOT))
+        // Forged button presses for every notification action (no slot, negative slot, absurd slot) must all be ignored.
+        val before = db.doseEventDao().getAll()
+        val forgedButtons = DoseActionReceiver.ACTIONS.flatMap { a ->
+            listOf(Intent(a), Intent(a).putExtra(AlarmScheduler.EXTRA_SLOT, -5L), Intent(a).putExtra(AlarmScheduler.EXTRA_SLOT, Long.MAX_VALUE))
+        }
+        (listOf(Intent("evil.ACTION"), Intent(AlarmScheduler.ACTION_SLOT)) + forgedButtons)
             .forEach { i ->
                 ReminderReceiver().onReceive(context, i)
                 DoseActionReceiver().onReceive(context, i)
                 SystemEventReceiver().onReceive(context, i)
             }
-        assertEquals(before, db.doseEventDao().getAll().size)
+        assertEquals(before, db.doseEventDao().getAll())
     }
 
     @Test fun launcherIgnoresIncomingData() {

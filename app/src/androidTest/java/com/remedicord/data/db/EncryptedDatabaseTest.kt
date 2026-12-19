@@ -80,6 +80,14 @@ class EncryptedDatabaseTest {
         assertFalse("medicine name must not appear in plain text", text.contains("SecretMedicineName123"))
     }
 
+    /** The SQLite inside SQLCipher must include the fixes for the CVEs sqlite.org lists up to 3.54.0 (checked 2026-12-19). */
+    @Test fun bundledSqliteHasCurrentSecurityFixes() {
+        val version = db.openHelper.readableDatabase.query("SELECT sqlite_version()").use { c -> c.moveToFirst(); c.getString(0) }
+        val parts = version.split('.').map { it.toInt() }
+        val atLeast = listOf(3, 54, 0)
+        assertTrue("SQLite $version is older than 3.54.0", parts.zip(atLeast).firstOrNull { (a, b) -> a != b }?.let { (a, b) -> a > b } ?: true)
+    }
+
     @Test fun plainSqliteCannotOpenIt() = runTest {
         repo().create(med(), regimen())
         db.close()

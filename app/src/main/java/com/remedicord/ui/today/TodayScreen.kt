@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -385,8 +386,8 @@ private fun SkipGroupDialog(label: String, items: List<DoseItem>, onDismiss: () 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun PostponeSheet(onDismiss: () -> Unit, onPostpone: (Int, Int) -> Unit) {
-    var count by remember { mutableStateOf(1) }
-    var hours by remember { mutableStateOf(2) }
+    var count by remember { mutableIntStateOf(1) }
+    var hours by remember { mutableIntStateOf(2) }
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {

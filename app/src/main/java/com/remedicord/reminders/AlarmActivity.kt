@@ -86,9 +86,13 @@ class AlarmViewModel @Inject constructor(
     /** Forgets the loaded medicine details (the phone was locked again). */
     fun hideDetails() { _items.value = null }
 
-    /** How long the screen stays lit without an answer. Before the first unlock after a restart the DB is closed: default. */
+    /**
+     * How long the screen stays lit without an answer. Before the first unlock after a restart the DB is closed, and
+     * the alarm screen must never crash if it can't be read: both use the default.
+     */
     suspend fun screenSeconds(userUnlocked: Boolean): Int =
-        if (userUnlocked) settings.get().load().alarmScreenSeconds else ReminderSettingsRepository.DEFAULT_ALARM_SCREEN_SECONDS
+        if (!userUnlocked) ReminderSettingsRepository.DEFAULT_ALARM_SCREEN_SECONDS
+        else runCatching { settings.get().load().alarmScreenSeconds }.getOrDefault(ReminderSettingsRepository.DEFAULT_ALARM_SCREEN_SECONDS)
 
     private fun act(block: suspend () -> Unit) = viewModelScope.launch { block(); engine.get().refreshNotification(slotId); load() }
 
